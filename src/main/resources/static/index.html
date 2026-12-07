@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Study Tracker</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <main class="container">
+        <header style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+            <h1 style="margin: 0;">Study Tracker</h1>
+            <div style="display: flex; align-items: center; gap: 12px;">
+                <span id="user-greeting" class="muted"></span>
+                <button id="logout-btn" type="button">Logout</button>
+            </div>
+        </header>
+
+        <!-- Form for adding items -->
+        <section class="card">
+            <h2>Add an item</h2>
+            <form id="item-form">
+                <div class="form-grid">
+                    <label>
+                        Type
+                        <select id="type">
+                            <option value="LEETCODE">LeetCode</option>
+                            <option value="ASSIGNMENT">Assignment</option>
+                            <option value="NOTE">Notes</option>
+                        </select>
+                    </label>
+                    <label>
+                        Status
+                        <select id="status"></select>
+                    </label>
+                    <label>
+                        Due date
+                        <input type="date" id="due-date">
+                    </label>
+                    <label class="full-width">
+                        Title
+                        <input type="text" id="title" maxlength="200" required>
+                    </label>
+                    <label class="full-width">
+                        Description
+                        <textarea id="description" rows="3"></textarea>
+                    </label>
+                </div>
+                <div class="form-buttons">
+                    <button type="submit" class="primary">Add item</button>
+                </div>
+                <p id="message" class="message" role="status"></p>
+            </form>
+        </section>
+
+        <!-- Tabs, search box and the list of items -->
+        <section class="card">
+            <div class="tabs">
+                <button type="button" class="tab active" data-type="">All</button>
+                <button type="button" class="tab" data-type="LEETCODE">LeetCode</button>
+                <button type="button" class="tab" data-type="ASSIGNMENT">Assignments</button>
+                <button type="button" class="tab" data-type="NOTE">Notes</button>
+            </div>
+
+            <input type="search" id="search" placeholder="Search by title..." aria-label="Search by title">
+
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Type</th>
+                            <th>Title</th>
+                            <th>Description</th>
+                            <th>Status</th>
+                            <th>Due date</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="items-body"></tbody>
+                </table>
+            </div>
+            <p id="empty-message" class="muted" hidden>No items found.</p>
+        </section>
+    </main>
+
+    <script src="script.js"></script>
+</body>
+</html>

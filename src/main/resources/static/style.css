@@ -1,0 +1,257 @@
+/* Colors used across the page */
+:root {
+    --background: #f4f5f7;
+    --card: #ffffff;
+    --text: #1f2933;
+    --muted: #616e7c;
+    --border: #d9dee4;
+    --primary: #2f5fb3;
+    --red: #b42318;
+    --red-background: #fdecea;
+    --green: #1e7b45;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+body {
+    margin: 0;
+    background: var(--background);
+    color: var(--text);
+    font-family: "Segoe UI", Arial, sans-serif;
+    line-height: 1.5;
+}
+
+.container {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 24px 16px;
+}
+
+h1 {
+    margin: 0 0 16px;
+}
+
+h2 {
+    margin: 0 0 12px;
+    font-size: 1.15rem;
+}
+
+.card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 16px;
+}
+
+.muted {
+    color: var(--muted);
+}
+
+/* Form */
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+}
+
+.full-width {
+    grid-column: 1 / -1;
+}
+
+label {
+    display: block;
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+input,
+select,
+textarea {
+    display: block;
+    width: 100%;
+    margin-top: 4px;
+    padding: 8px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--card);
+    color: var(--text);
+    font: inherit;
+    font-weight: normal;
+}
+
+select:disabled {
+    background: var(--background);
+    color: var(--muted);
+}
+
+.form-buttons {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.message {
+    margin: 12px 0 0;
+    min-height: 1.5em;
+    color: var(--green);
+}
+
+.message.error {
+    color: var(--red);
+}
+
+/* Buttons */
+button {
+    padding: 8px 14px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--card);
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+}
+
+button:hover {
+    background: var(--background);
+}
+
+button.primary {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #ffffff;
+}
+
+button.primary:hover {
+    opacity: 0.9;
+}
+
+button.done {
+    color: var(--green);
+    border-color: var(--green);
+    white-space: nowrap;
+}
+
+.completed-label {
+    color: var(--green);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+/* Tabs */
+.tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.tab.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #ffffff;
+}
+
+/* Table: scrolls sideways on small screens */
+.table-wrapper {
+    overflow-x: auto;
+    margin-top: 12px;
+}
+
+table {
+    width: 100%;
+    min-width: 680px;
+    border-collapse: collapse;
+}
+
+th,
+td {
+    padding: 10px 8px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    vertical-align: top;
+}
+
+th {
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+/* Keeps line breaks and wraps long text in descriptions */
+.description {
+    max-width: 280px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.title {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.nowrap {
+    white-space: nowrap;
+}
+
+td button.done {
+    padding: 4px 10px;
+    font-size: 0.85rem;
+}
+/* Delete button */
+td button.delete {
+    padding: 4px 10px;
+    font-size: 0.85rem;
+    color: var(--red);
+    border-color: var(--red);
+    margin-left: 5px;
+}
+
+td button.delete:hover {
+    background: var(--red-background);
+}
+/* Overdue items */
+tr.overdue td {
+    background: var(--red-background);
+    color: var(--red);
+}
+
+.overdue-label {
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+/* Login and Register containers */
+.auth-container {
+    width: 350px;
+    margin: 100px auto;
+    padding: 25px;
+    background: white;
+    border-radius: 10px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    text-align: center;
+}
+
+.auth-container input {
+    width: 100%;
+    padding: 12px;
+    margin: 10px 0;
+    box-sizing: border-box;
+}
+
+.auth-container button {
+    width: 100%;
+    padding: 12px;
+    margin-top: 10px;
+    cursor: pointer;
+}
+
+.auth-container a {
+    color: #2563eb;
+    text-decoration: none;
+}

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register - Study Tracker</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div class="auth-container">
+        <h2>Create Account</h2>
+
+        <form id="registerForm">
+            <input type="text" id="name" placeholder="Full Name" required>
+
+            <input type="email" id="email" placeholder="Email" required>
+
+            <input type="password" id="password"
+                   placeholder="Password (minimum 8 characters)"
+                   minlength="8" required>
+
+            <button type="submit">Register</button>
+        </form>
+
+        <p id="message" class="message"></p>
+
+        <p>Already have an account?
+            <a href="login.html">Login here</a>
+        </p>
+    </div>
+
+    <script src="register.js"></script>
+</body>
+</html>

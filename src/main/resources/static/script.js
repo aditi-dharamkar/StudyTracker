@@ -14,7 +14,7 @@ const TYPE_NAMES = {
 };
 
 // Finished items don't count as overdue and don't need a "Mark as done" button.
-const FINISHED_STATUSES = ['Solved', 'Done'];
+const FINISHED_STATUSES = ['Solved', 'Mastered', 'Done'];
 
 // Page elements we use often
 const form = document.getElementById('item-form');
@@ -23,11 +23,19 @@ const statusInput = document.getElementById('status');
 const dueDateInput = document.getElementById('due-date');
 const titleInput = document.getElementById('title');
 const descriptionInput = document.getElementById('description');
+const approachInput = document.getElementById('approach');
+const mistakeTagInput = document.getElementById('mistake-tag');
+const mistakeNoteInput = document.getElementById('mistake-note');
+const solveDialog = document.getElementById('solve-dialog');
+const solveForm = document.getElementById('solve-form');
+let pendingSolveItem = null;
 const message = document.getElementById('message');
 const searchInput = document.getElementById('search');
 const itemsBody = document.getElementById('items-body');
 const emptyMessage = document.getElementById('empty-message');
 const tabs = document.querySelectorAll('.tab');
+const dueList = document.getElementById('due-items');
+const dueEmpty = document.getElementById('due-empty');
 
 let currentType = '';       // selected tab ('' means All)
 let latestRequest = 0;      // lets us ignore old search results that arrive late
@@ -83,10 +91,11 @@ function showMessage(text, isError) {
 // Today as YYYY-MM-DD in your local time zone.
 // (toISOString uses UTC, which can give the wrong day in India.)
 function todayString() {
-    const now = new Date();
-    const month = String(now.getMonth() + 1).padStart(2, '0');
-    const day = String(now.getDate()).padStart(2, '0');
-    return now.getFullYear() + '-' + month + '-' + day;
+    const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit'
+    }).formatToParts(new Date());
+    const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+    return values.year + '-' + values.month + '-' + values.day;
 }
 
 function isFinished(item) {
@@ -107,6 +116,13 @@ function updateStatusOptions() {
     choices.forEach(choice => statusInput.add(new Option(choice, choice)));
 
     statusInput.disabled = choices.length === 0;
+    document.getElementById('approach-field').hidden = !(typeInput.value === 'LEETCODE' && statusInput.value === 'Solved');
+    document.getElementById('mistake-tag-field').hidden = typeInput.value !== 'LEETCODE';
+    document.getElementById('mistake-note-field').hidden = typeInput.value !== 'LEETCODE';
+    if (typeInput.value !== 'LEETCODE') {
+        mistakeTagInput.value = '';
+        mistakeNoteInput.value = '';
+    }
 }
 
 // Loads the items for the selected tab and search text.
@@ -130,6 +146,40 @@ async function loadItems() {
         }
     } catch (error) {
         showMessage('Could not load items: ' + error.message, true);
+    }
+}
+
+async function loadDueItems() {
+    try {
+        const items = await sendRequest(API_URL + '/reviews/due');
+        if (!items) return;
+        dueList.replaceChildren();
+        dueEmpty.hidden = items.length > 0;
+        items.forEach(item => {
+            const listItem = document.createElement('li');
+            const details = document.createElement('details');
+            const title = document.createElement('summary');
+            title.textContent = item.title;
+            details.appendChild(title);
+            const dueDate = document.createElement('p');
+            dueDate.className = 'muted';
+            dueDate.textContent = (item.dueDate < todayString() ? 'Overdue since ' : 'Due ') + item.dueDate;
+            details.appendChild(dueDate);
+            if (item.reviewDue) {
+                addReviewPanel(details, item);
+            } else {
+                const doneButton = document.createElement('button');
+                doneButton.type = 'button';
+                doneButton.className = 'done';
+                doneButton.textContent = 'Mark as done';
+                doneButton.addEventListener('click', () => markAsDone(item));
+                details.appendChild(doneButton);
+            }
+            listItem.appendChild(details);
+            dueList.appendChild(listItem);
+        });
+    } catch (error) {
+        showMessage('Could not load due items: ' + error.message, true);
     }
 }
 
@@ -196,6 +246,7 @@ function createRow(item) {
         deleteButton.textContent = 'Delete';
         deleteButton.addEventListener('click', () => deleteItem(item));
         actionCell.appendChild(deleteButton);
+        if (item.type === 'LEETCODE') addHistoryButton(actionCell, item);
     } else {
         const button = document.createElement('button');
         button.type = 'button';
@@ -210,23 +261,205 @@ function createRow(item) {
         deleteButton.textContent = 'Delete';
         deleteButton.addEventListener('click', () => deleteItem(item));
         actionCell.appendChild(deleteButton);
+        if (item.type === 'LEETCODE') addHistoryButton(actionCell, item);
     }
 
     return row;
 }
 
-// Sets the item to its finished status (Solved or Done).
-async function markAsDone(item) {
-    try {
-        const updated = await sendRequest(API_URL + '/' + item.id + '/done', { method: 'PATCH' });
-        if (updated) {
-            showMessage('"' + item.title + '" marked as ' + updated.status + '.');
-            loadItems();
+function addReviewPanel(parent, item) {
+    const memoryLabel = document.createElement('label');
+    memoryLabel.textContent = 'Your approach from memory (one line)';
+    const memory = document.createElement('textarea');
+    memory.rows = 1;
+    memory.maxLength = 2000;
+    memoryLabel.appendChild(memory);
+    parent.appendChild(memoryLabel);
+
+    const revealButton = document.createElement('button');
+    revealButton.type = 'button';
+    revealButton.textContent = 'Reveal';
+    parent.appendChild(revealButton);
+
+    const comparison = document.createElement('div');
+    comparison.className = 'review-comparison';
+    comparison.hidden = true;
+    parent.appendChild(comparison);
+    const columns = document.createElement('div');
+    columns.className = 'review-columns';
+    comparison.appendChild(columns);
+    const memoryTitle = document.createElement('h3');
+    memoryTitle.textContent = 'Your recalled approach';
+    columns.appendChild(memoryTitle);
+    const memoryText = document.createElement('p');
+    memoryText.className = 'description';
+    columns.appendChild(memoryText);
+    const savedTitle = document.createElement('h3');
+    savedTitle.textContent = 'Saved approach';
+    columns.appendChild(savedTitle);
+    const saved = document.createElement('p');
+    saved.className = 'description';
+    columns.appendChild(saved);
+    const descriptionTitle = document.createElement('h3');
+    descriptionTitle.textContent = 'Problem description';
+    columns.appendChild(descriptionTitle);
+    const description = document.createElement('p');
+    description.className = 'description';
+    columns.appendChild(description);
+    const mistakesTitle = document.createElement('h3');
+    mistakesTitle.textContent = 'Past mistakes';
+    comparison.appendChild(mistakesTitle);
+    const mistakes = document.createElement('ul');
+    comparison.appendChild(mistakes);
+
+    const mistakeTag = document.createElement('select');
+    mistakeTag.setAttribute('aria-label', 'Mistake tag (optional)');
+    ['', 'Missed edge case', 'Wrong pattern', 'Time limit', 'Off-by-one', 'Other']
+        .forEach(tag => mistakeTag.add(new Option(tag || 'No mistake tag', tag)));
+    parent.appendChild(mistakeTag);
+    const mistakeNote = document.createElement('input');
+    mistakeNote.type = 'text';
+    mistakeNote.maxLength = 2000;
+    mistakeNote.placeholder = 'Optional mistake note';
+    parent.appendChild(mistakeNote);
+
+    const choices = document.createElement('div');
+    choices.className = 'review-actions';
+    choices.hidden = true;
+    ['Easy', 'Hard', 'Forgot'].forEach(choice => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = choice;
+        button.addEventListener('click', () => submitReview(item, choice, memory.value, mistakeTag.value, mistakeNote.value));
+        choices.appendChild(button);
+    });
+    parent.appendChild(choices);
+
+    revealButton.addEventListener('click', async () => {
+        if (!validApproach(memory.value)) {
+            showMessage('Write your approach in one line before revealing.', true);
+            memory.focus();
+            return;
         }
+        try {
+            const context = await sendRequest(API_URL + '/' + item.id + '/review-context');
+            memoryText.textContent = memory.value;
+            saved.textContent = context.approach || 'No saved approach yet. Your recalled approach will be saved as the baseline.';
+            description.textContent = context.description || 'No description saved.';
+            mistakes.replaceChildren();
+            context.mistakes.forEach(entry => {
+                const li = document.createElement('li');
+                li.textContent = entry.occurredOn + ' — ' + entry.eventType + ': ' + entry.tag + (entry.note ? ' — ' + entry.note : '');
+                mistakes.appendChild(li);
+            });
+            if (!context.mistakes.length) {
+                const li = document.createElement('li');
+                li.textContent = 'No past mistakes recorded.';
+                mistakes.appendChild(li);
+            }
+            comparison.hidden = false;
+            choices.hidden = false;
+            revealButton.disabled = true;
+            memory.disabled = true;
+        } catch (error) {
+            showMessage(error.message, true);
+        }
+    });
+}
+
+function validApproach(text) {
+    return text.trim().length > 0 && !/[\r\n]/.test(text.trim());
+}
+
+function addHistoryButton(actionCell, item) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = 'Review history';
+    button.addEventListener('click', async () => {
+        try {
+            const history = await sendRequest(API_URL + '/' + item.id + '/reviews');
+            const lines = history.map(entry => entry.reviewedOn + ' — ' + entry.choice +
+                ' (' + entry.intervalDays + ' day interval)' +
+                (entry.nextReviewDate ? '; next: ' + entry.nextReviewDate : '; mastered'));
+            window.alert(lines.length ? lines.join('\n') : 'No reviews yet.');
+        } catch (error) {
+            showMessage(error.message, true);
+        }
+    });
+    actionCell.appendChild(button);
+}
+
+async function submitReview(item, choice, recalledApproach, mistakeTag, mistakeNote) {
+    if (!validApproach(recalledApproach)) {
+        showMessage('Write your approach in one line.', true);
+        return;
+    }
+    try {
+        await sendRequest(API_URL + '/' + item.id + '/reviews', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ choice, recalledApproach, mistakeTag: mistakeTag || null, mistakeNote: mistakeNote || null })
+        });
+        showMessage('Review saved: ' + choice + '.');
+        await loadItems();
+        await loadDueItems();
+        await loadDashboard();
     } catch (error) {
         showMessage(error.message, true);
     }
 }
+
+// LeetCode solves use one form so the approach and optional mistake are submitted together.
+async function markAsDone(item) {
+    if (item.type === 'LEETCODE') {
+        pendingSolveItem = item;
+        solveForm.reset();
+        solveDialog.showModal();
+        document.getElementById('solve-approach').focus();
+        return;
+    }
+    await saveMarkAsDone(item, null, null, null);
+}
+
+async function saveMarkAsDone(item, approach, mistakeTag, mistakeNote) {
+    try {
+        const updated = await sendRequest(API_URL + '/' + item.id + '/done', {
+            method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ approach, mistakeTag: mistakeTag || null, mistakeNote: mistakeNote || null })
+        });
+        if (updated) {
+            showMessage('"' + item.title + '" marked as ' + updated.status + '.');
+            loadItems();
+            loadDueItems();
+            loadDashboard();
+            return true;
+        }
+    } catch (error) {
+        showMessage(error.message, true);
+    }
+    return false;
+}
+
+solveForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const approach = document.getElementById('solve-approach').value;
+    if (!validApproach(approach)) {
+        showMessage('Approach must contain one non-empty line.', true);
+        return;
+    }
+    const saved = await saveMarkAsDone(pendingSolveItem, approach,
+        document.getElementById('solve-mistake-tag').value || null,
+        document.getElementById('solve-mistake-note').value || null);
+    if (saved) {
+        solveDialog.close();
+        pendingSolveItem = null;
+    }
+});
+
+document.getElementById('cancel-solve').addEventListener('click', () => {
+    solveDialog.close();
+    pendingSolveItem = null;
+});
 
 // Deletes a study item
 async function deleteItem(item) {
@@ -259,6 +492,7 @@ async function deleteItem(item) {
 
         showMessage('Item deleted successfully.');
         await loadItems();
+        await loadDueItems();
     } catch (error) {
         showMessage(error.message, true);
     }
@@ -272,6 +506,9 @@ form.addEventListener('submit', async event => {
         type: typeInput.value,
         title: titleInput.value,
         description: descriptionInput.value || null,
+        approach: approachInput.value || null,
+        mistakeTag: typeInput.value === 'LEETCODE' ? (mistakeTagInput.value || null) : null,
+        mistakeNote: typeInput.value === 'LEETCODE' ? (mistakeNoteInput.value || null) : null,
         status: statusInput.value || null,
         dueDate: dueDateInput.value || null
     };
@@ -285,8 +522,13 @@ form.addEventListener('submit', async event => {
 
         form.reset();
         updateStatusOptions();
+        approachInput.value = '';
+        mistakeTagInput.value = '';
+        mistakeNoteInput.value = '';
         showMessage('Item added.');
         loadItems();
+        loadDueItems();
+        loadDashboard();
     } catch (error) {
         showMessage(error.message, true);
     }
@@ -304,7 +546,52 @@ tabs.forEach(tab => {
 
 // Other form and search events
 typeInput.addEventListener('change', updateStatusOptions);
+statusInput.addEventListener('change', updateStatusOptions);
 searchInput.addEventListener('input', loadItems);
+
+async function loadDashboard() {
+    try {
+        const data = await sendRequest('/api/items/dashboard');
+        document.getElementById('daily-goal').value = data.dailyGoal;
+        document.getElementById('dashboard-summary').textContent =
+            'Today: ' + data.solvesToday + ' solves + ' + data.reviewsToday + ' reviews = ' + data.progressToday +
+            ' / ' + data.dailyGoal + '. Current streak: ' + data.currentStreak + ' days. Longest: ' + data.longestStreak + ' days.';
+        const counts = document.getElementById('mistake-counts');
+        counts.replaceChildren();
+        Object.entries(data.mistakeCounts).forEach(([tag, count]) => {
+            const chip = document.createElement('span');
+            chip.className = 'mistake-count';
+            chip.textContent = tag + ': ' + count;
+            counts.appendChild(chip);
+        });
+        const heatmap = document.getElementById('activity-heatmap');
+        heatmap.replaceChildren();
+        data.activity.forEach(day => {
+            const cell = document.createElement('span');
+            const amount = day.completions;
+            cell.className = 'heat-cell ' + (amount === 0 ? 'level-0' : amount === 1 ? 'level-1' : amount < 4 ? 'level-2' : 'level-3');
+            cell.title = day.date + ': ' + day.solves + ' solves, ' + day.reviews + ' reviews, ' + day.completions + ' completed items; goal ' + day.goal + (day.goalMet ? ' met' : '');
+            cell.setAttribute('aria-label', cell.title);
+            heatmap.appendChild(cell);
+        });
+    } catch (error) {
+        showMessage('Could not load dashboard: ' + error.message, true);
+    }
+}
+
+document.getElementById('save-goal').addEventListener('click', async () => {
+    const dailyGoal = Number(document.getElementById('daily-goal').value);
+    try {
+        await sendRequest('/api/items/dashboard/goal', {
+            method: 'PUT', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ dailyGoal })
+        });
+        showMessage('Daily goal saved.');
+        await loadDashboard();
+    } catch (error) {
+        showMessage(error.message, true);
+    }
+});
 
 // Load current user profile for header greeting
 async function loadCurrentUser() {
@@ -343,3 +630,5 @@ if (logoutBtn) {
 updateStatusOptions();
 loadCurrentUser();
 loadItems();
+loadDueItems();
+loadDashboard();

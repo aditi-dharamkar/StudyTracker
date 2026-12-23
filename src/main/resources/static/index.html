@@ -16,6 +16,27 @@
             </div>
         </header>
 
+        <div class="top-panels">
+            <section class="card" aria-labelledby="dashboard-title">
+                <h2 id="dashboard-title">Daily progress</h2>
+                <div class="goal-controls">
+                    <label>Daily goal (solves + reviews)
+                        <input id="daily-goal" type="number" min="1" max="100" value="1">
+                    </label>
+                    <button id="save-goal" type="button">Save goal</button>
+                </div>
+                <p id="dashboard-summary" class="muted" aria-live="polite"></p>
+                <div id="mistake-counts" class="mistake-counts"></div>
+                <h3>Activity over the last year</h3>
+                <div id="activity-heatmap" class="heatmap" aria-label="Activity heatmap"></div>
+            </section>
+            <section class="card due-panel" aria-labelledby="due-title">
+                <h2 id="due-title">Due today</h2>
+                <p id="due-empty" class="muted" hidden>No tasks or reviews are due.</p>
+                <ul id="due-items" class="due-items"></ul>
+            </section>
+        </div>
+
         <!-- Form for adding items -->
         <section class="card">
             <h2>Add an item</h2>
@@ -44,6 +65,22 @@
                     <label class="full-width">
                         Description
                         <textarea id="description" rows="3"></textarea>
+                    </label>
+                    <label id="approach-field" class="full-width" hidden>
+                        Approach (one line, required when adding as Solved)
+                        <textarea id="approach" rows="1" maxlength="2000"></textarea>
+                    </label>
+                    <label id="mistake-tag-field">
+                        Mistake (optional)
+                        <select id="mistake-tag">
+                            <option value="">None</option>
+                            <option>Missed edge case</option><option>Wrong pattern</option>
+                            <option>Time limit</option><option>Off-by-one</option><option>Other</option>
+                        </select>
+                    </label>
+                    <label id="mistake-note-field">
+                        Mistake note (optional)
+                        <input id="mistake-note" type="text" maxlength="2000">
                     </label>
                 </div>
                 <div class="form-buttons">
@@ -82,6 +119,29 @@
             <p id="empty-message" class="muted" hidden>No items found.</p>
         </section>
     </main>
+
+    <dialog id="solve-dialog" class="solve-dialog">
+        <form id="solve-form">
+            <h2>Mark LeetCode as solved</h2>
+            <label>Approach (one line)
+                <textarea id="solve-approach" rows="1" maxlength="2000" required></textarea>
+            </label>
+            <label>Mistake (optional)
+                <select id="solve-mistake-tag">
+                    <option value="">None</option>
+                    <option>Missed edge case</option><option>Wrong pattern</option>
+                    <option>Time limit</option><option>Off-by-one</option><option>Other</option>
+                </select>
+            </label>
+            <label>Mistake note (optional)
+                <input id="solve-mistake-note" type="text" maxlength="2000">
+            </label>
+            <div class="form-buttons">
+                <button id="cancel-solve" type="button">Cancel</button>
+                <button type="submit" class="primary">Mark as done</button>
+            </div>
+        </form>
+    </dialog>
 
     <script src="script.js"></script>
 </body>

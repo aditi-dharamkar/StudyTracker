@@ -44,12 +44,24 @@ public class StudyItem {
 	@Column(columnDefinition = "TEXT")
 	private String description;
 
+	@Column(columnDefinition = "TEXT")
+	private String approach;
+
 	// The controller checks that the status matches the type.
 	@Column(length = 20)
 	private String status;
 
 	@Column(name = "due_date")
 	private LocalDate dueDate;
+
+	@Column(name = "next_review_date")
+	private LocalDate nextReviewDate;
+
+	@Column(name = "review_interval_days")
+	private Integer reviewIntervalDays;
+
+	@Column(nullable = false, columnDefinition = "BOOLEAN DEFAULT FALSE")
+	private boolean mastered;
 
 	@Column(name = "created_at", updatable = false, columnDefinition = "TIMESTAMP DEFAULT CURRENT_TIMESTAMP")
 	private LocalDateTime createdAt;
@@ -98,6 +110,9 @@ public class StudyItem {
 		return description;
 	}
 
+	public String getApproach() { return approach; }
+	public void setApproach(String approach) { this.approach = approach; }
+
 	public void setDescription(String description) {
 		this.description = description;
 	}
@@ -113,6 +128,13 @@ public class StudyItem {
 	public LocalDate getDueDate() {
 		return dueDate;
 	}
+
+	public LocalDate getNextReviewDate() { return nextReviewDate; }
+	public void setNextReviewDate(LocalDate nextReviewDate) { this.nextReviewDate = nextReviewDate; }
+	public Integer getReviewIntervalDays() { return reviewIntervalDays; }
+	public void setReviewIntervalDays(Integer reviewIntervalDays) { this.reviewIntervalDays = reviewIntervalDays; }
+	public boolean isMastered() { return mastered; }
+	public void setMastered(boolean mastered) { this.mastered = mastered; }
 
 	public void setDueDate(LocalDate dueDate) {
 		this.dueDate = dueDate;

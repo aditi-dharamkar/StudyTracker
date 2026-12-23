@@ -20,6 +20,10 @@ public class StudyItemDto {
     @Column(columnDefinition = "TEXT")
     private String description;
 
+    private String approach;
+    private String mistakeTag;
+    private String mistakeNote;
+
     // The controller checks that the status matches the type.
     @Column(length = 20)
     private String status;
@@ -48,6 +52,13 @@ public class StudyItemDto {
     public String getDescription() {
         return description;
     }
+
+    public String getApproach() { return approach; }
+    public void setApproach(String approach) { this.approach = approach; }
+    public String getMistakeTag() { return mistakeTag; }
+    public void setMistakeTag(String mistakeTag) { this.mistakeTag = mistakeTag; }
+    public String getMistakeNote() { return mistakeNote; }
+    public void setMistakeNote(String mistakeNote) { this.mistakeNote = mistakeNote; }
 
     public void setDescription(String description) {
         this.description = description;

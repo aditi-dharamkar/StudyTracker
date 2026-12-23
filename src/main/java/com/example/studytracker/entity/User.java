@@ -17,6 +17,9 @@ public class User {
     @Column(nullable = false)
     private String password;
 
+    @Column(name = "daily_goal", nullable = false, columnDefinition = "INTEGER DEFAULT 1")
+    private int dailyGoal = 1;
+
     public User() {
     }
 
@@ -49,5 +52,8 @@ public class User {
     public void setPassword(String password) {
         this.password = password;
     }
+
+    public int getDailyGoal() { return dailyGoal; }
+    public void setDailyGoal(int dailyGoal) { this.dailyGoal = dailyGoal; }
 
 }

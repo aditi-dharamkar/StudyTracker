@@ -2,6 +2,12 @@ package com.example.studytracker.controller;
 
 import com.example.studytracker.dto.StudyItemDto;
 import com.example.studytracker.entity.StudyItem;
+import com.example.studytracker.entity.ReviewHistory;
+import com.example.studytracker.dto.ReviewRequest;
+import com.example.studytracker.dto.ReviewQueueItemDto;
+import com.example.studytracker.dto.ReviewContextDto;
+import com.example.studytracker.dto.DashboardDto;
+import com.example.studytracker.dto.DailyGoalRequest;
 import com.example.studytracker.services.StudyItemService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -17,6 +23,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.security.Principal;
@@ -46,6 +53,28 @@ public class StudyItemController {
 		return studyItemService.getItems(type, search, principal);
 	}
 
+	@GetMapping("/reviews/due")
+	public List<ReviewQueueItemDto> getDueReviews(Principal principal) {
+		return studyItemService.getDueReviews(principal);
+	}
+
+	@PostMapping("/{id}/reviews")
+	public ResponseEntity<StudyItem> review(@PathVariable Integer id,
+			@Valid @RequestBody ReviewRequest request, Principal principal) {
+		return ResponseEntity.ok(studyItemService.review(id, request.getChoice(), request.getRecalledApproach(),
+				request.getMistakeTag(), request.getMistakeNote(), principal));
+	}
+
+	@GetMapping("/{id}/review-context")
+	public ReviewContextDto getReviewContext(@PathVariable Integer id, Principal principal) {
+		return studyItemService.getReviewContext(id, principal);
+	}
+
+	@GetMapping("/{id}/reviews")
+	public List<ReviewHistory> getReviewHistory(@PathVariable Integer id, Principal principal) {
+		return studyItemService.getReviewHistory(id, principal);
+	}
+
 	// POST /api/items: add a new item for the logged in user
 	@PostMapping
 	public ResponseEntity<?> addItem(@Valid @RequestBody StudyItemDto dto, Principal principal) {
@@ -55,8 +84,19 @@ public class StudyItemController {
 
 	// PATCH /api/items/5/done: mark item 5 as finished (only if owned by current user)
 	@PatchMapping("/{id}/done")
-	public ResponseEntity<?> markAsDone(@PathVariable Integer id, Principal principal) {
-		return ResponseEntity.ok(studyItemService.markAsDone(id, principal));
+	public ResponseEntity<?> markAsDone(@PathVariable Integer id,
+			@RequestBody(required = false) Map<String, String> data, Principal principal) {
+		Map<String, String> body = data == null ? Map.of() : data;
+		return ResponseEntity.ok(studyItemService.markAsDone(id, body.get("approach"),
+				body.get("mistakeTag"), body.get("mistakeNote"), principal));
+	}
+
+	@GetMapping("/dashboard")
+	public DashboardDto dashboard(Principal principal) { return studyItemService.getDashboard(principal); }
+
+	@PutMapping("/dashboard/goal")
+	public Map<String, Integer> updateGoal(@Valid @RequestBody DailyGoalRequest request, Principal principal) {
+		return Map.of("dailyGoal", studyItemService.updateDailyGoal(request.getDailyGoal(), principal));
 	}
 
 	// DELETE /api/items/5: delete item 5 (only if owned by current user)

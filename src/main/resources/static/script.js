@@ -28,6 +28,11 @@ const mistakeTagInput = document.getElementById('mistake-tag');
 const mistakeNoteInput = document.getElementById('mistake-note');
 const solveDialog = document.getElementById('solve-dialog');
 const solveForm = document.getElementById('solve-form');
+const historyDialog = document.getElementById('history-dialog');
+const historyBody = document.getElementById('history-body');
+const historyEmpty = document.getElementById('history-empty');
+const historyTableWrap = document.getElementById('history-table-wrap');
+const historyTitle = document.getElementById('history-title');
 let pendingSolveItem = null;
 const message = document.getElementById('message');
 const searchInput = document.getElementById('search');
@@ -36,6 +41,10 @@ const emptyMessage = document.getElementById('empty-message');
 const tabs = document.querySelectorAll('.tab');
 const dueList = document.getElementById('due-items');
 const dueEmpty = document.getElementById('due-empty');
+const learningText = document.getElementById('learning-text');
+const learningMessage = document.getElementById('learning-message');
+const learningEntries = document.getElementById('learning-entries');
+const learningEmpty = document.getElementById('learning-empty');
 
 let currentType = '';       // selected tab ('' means All)
 let latestRequest = 0;      // lets us ignore old search results that arrive late
@@ -378,16 +387,55 @@ function addHistoryButton(actionCell, item) {
     button.addEventListener('click', async () => {
         try {
             const history = await sendRequest(API_URL + '/' + item.id + '/reviews');
-            const lines = history.map(entry => entry.reviewedOn + ' — ' + entry.choice +
-                ' (' + entry.intervalDays + ' day interval)' +
-                (entry.nextReviewDate ? '; next: ' + entry.nextReviewDate : '; mastered'));
-            window.alert(lines.length ? lines.join('\n') : 'No reviews yet.');
+            renderReviewHistory(item, history || []);
         } catch (error) {
             showMessage(error.message, true);
         }
     });
     actionCell.appendChild(button);
 }
+
+function renderReviewHistory(item, history) {
+    historyTitle.textContent = 'Review history — ' + item.title;
+    historyBody.replaceChildren();
+    historyEmpty.hidden = history.length > 0;
+    historyTableWrap.hidden = history.length === 0;
+
+    const newestFirst = [...history].sort((a, b) =>
+        b.reviewedOn.localeCompare(a.reviewedOn) || (b.id || 0) - (a.id || 0));
+    newestFirst.forEach(entry => {
+        const row = document.createElement('tr');
+        addHistoryCell(row, formatHistoryDate(entry.reviewedOn), 'Reviewed on');
+        const choiceCell = addHistoryCell(row, '', 'Choice');
+        const choice = document.createElement('span');
+        choice.className = 'review-choice ' + String(entry.choice).toLowerCase();
+        choice.textContent = entry.choice;
+        choiceCell.appendChild(choice);
+        addHistoryCell(row, entry.intervalDays + (entry.intervalDays === 1 ? ' day' : ' days'), 'Gap before');
+        addHistoryCell(row, entry.nextReviewDate ? formatHistoryDate(entry.nextReviewDate) : 'Mastered', 'Next review');
+        historyBody.appendChild(row);
+    });
+    historyDialog.showModal();
+    document.getElementById('close-history').focus();
+}
+
+function addHistoryCell(row, text, label) {
+    const cell = document.createElement('td');
+    cell.dataset.label = label;
+    cell.textContent = text;
+    row.appendChild(cell);
+    return cell;
+}
+
+function formatHistoryDate(value) {
+    const [year, month, day] = value.split('-').map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    return new Intl.DateTimeFormat('en-GB', {
+        day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC'
+    }).format(date);
+}
+
+document.getElementById('close-history').addEventListener('click', () => historyDialog.close());
 
 async function submitReview(item, choice, recalledApproach, mistakeTag, mistakeNote) {
     if (!validApproach(recalledApproach)) {
@@ -579,6 +627,58 @@ async function loadDashboard() {
     }
 }
 
+async function loadTodayLearning() {
+    try {
+        const data = await sendRequest('/api/learning');
+        document.getElementById('learning-date').textContent = formatHistoryDate(data.today);
+        learningText.value = data.todayEntry ? data.todayEntry.text : '';
+        learningEntries.replaceChildren();
+        learningEmpty.hidden = data.entries.length > 0;
+        data.entries.forEach(entry => {
+            const article = document.createElement('article');
+            article.className = 'learning-entry';
+            const date = document.createElement('time');
+            date.dateTime = entry.date;
+            date.textContent = formatHistoryDate(entry.date);
+            const text = document.createElement('p');
+            text.textContent = entry.text;
+            article.appendChild(date);
+            article.appendChild(text);
+            learningEntries.appendChild(article);
+        });
+    } catch (error) {
+        learningMessage.textContent = 'Could not load entries: ' + error.message;
+        learningMessage.classList.add('error');
+    }
+}
+
+document.getElementById('save-learning').addEventListener('click', async () => {
+    const text = learningText.value;
+    if (!text.trim()) {
+        learningMessage.textContent = 'Write something you learned before saving.';
+        learningMessage.classList.add('error');
+        return;
+    }
+    if (text.length > 1000) {
+        learningMessage.textContent = 'Entries can be up to 1000 characters.';
+        learningMessage.classList.add('error');
+        return;
+    }
+    try {
+        await sendRequest('/api/learning/today', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text })
+        });
+        learningMessage.textContent = 'Today’s learning saved.';
+        learningMessage.classList.remove('error');
+        await loadTodayLearning();
+    } catch (error) {
+        learningMessage.textContent = error.message;
+        learningMessage.classList.add('error');
+    }
+});
+
 document.getElementById('save-goal').addEventListener('click', async () => {
     const dailyGoal = Number(document.getElementById('daily-goal').value);
     try {
@@ -601,7 +701,7 @@ async function loadCurrentUser() {
             const data = await response.json();
             const greeting = document.getElementById('user-greeting');
             if (greeting && data.name) {
-                greeting.textContent = 'Logged in as ' + data.name;
+                greeting.textContent = 'Welcome, ' + data.name + '!';
             }
         }
     } catch (e) {
@@ -632,3 +732,4 @@ loadCurrentUser();
 loadItems();
 loadDueItems();
 loadDashboard();
+loadTodayLearning();

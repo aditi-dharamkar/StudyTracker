@@ -11,13 +11,13 @@
         <header style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
             <h1 style="margin: 0;">Study Tracker</h1>
             <div style="display: flex; align-items: center; gap: 12px;">
-                <span id="user-greeting" class="muted"></span>
+                <span id="user-greeting" class="user-greeting"></span>
                 <button id="logout-btn" type="button">Logout</button>
             </div>
         </header>
 
         <div class="top-panels">
-            <section class="card" aria-labelledby="dashboard-title">
+            <section class="card dashboard-card" aria-labelledby="dashboard-title">
                 <h2 id="dashboard-title">Daily progress</h2>
                 <div class="goal-controls">
                     <label>Daily goal (solves + reviews)
@@ -30,11 +30,30 @@
                 <h3>Activity over the last year</h3>
                 <div id="activity-heatmap" class="heatmap" aria-label="Activity heatmap"></div>
             </section>
-            <section class="card due-panel" aria-labelledby="due-title">
-                <h2 id="due-title">Due today</h2>
-                <p id="due-empty" class="muted" hidden>No tasks or reviews are due.</p>
-                <ul id="due-items" class="due-items"></ul>
-            </section>
+            <div class="side-panels">
+                <section class="card due-panel" aria-labelledby="due-title">
+                    <h2 id="due-title">Due today</h2>
+                    <p id="due-empty" class="muted" hidden>No tasks or reviews are due.</p>
+                    <ul id="due-items" class="due-items"></ul>
+                </section>
+                <section class="card learning-card" aria-labelledby="learning-title">
+                    <div class="learning-card-heading">
+                        <h2 id="learning-title">Today's learning</h2>
+                        <p id="learning-date" class="learning-date"></p>
+                    </div>
+                    <label class="visually-hidden" for="learning-text">What did you learn today?</label>
+                    <textarea id="learning-text" rows="2" maxlength="1000" placeholder="What did you learn today?"></textarea>
+                    <button id="save-learning" type="button" class="primary">Save</button>
+                    <p id="learning-message" class="learning-message" role="status"></p>
+                    <details class="learning-history">
+                        <summary>Previous entries</summary>
+                        <div class="learning-history-popup">
+                            <p id="learning-empty" class="muted" hidden>No entries saved yet.</p>
+                            <div id="learning-entries" class="learning-entries"></div>
+                        </div>
+                    </details>
+                </section>
+            </div>
         </div>
 
         <!-- Form for adding items -->
@@ -141,6 +160,22 @@
                 <button type="submit" class="primary">Mark as done</button>
             </div>
         </form>
+    </dialog>
+
+    <dialog id="history-dialog" class="history-dialog" aria-labelledby="history-title">
+        <div class="history-dialog-header">
+            <h2 id="history-title">Review history</h2>
+            <button id="close-history" type="button" aria-label="Close review history">Close</button>
+        </div>
+        <p id="history-empty" class="muted" hidden>No reviews yet</p>
+        <div id="history-table-wrap" class="history-table-wrap">
+            <table class="history-table">
+                <thead>
+                    <tr><th>Reviewed on</th><th>Choice</th><th>Gap before</th><th>Next review</th></tr>
+                </thead>
+                <tbody id="history-body"></tbody>
+            </table>
+        </div>
     </dialog>
 
     <script src="script.js"></script>

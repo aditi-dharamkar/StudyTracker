@@ -28,12 +28,14 @@ const mistakeTagInput = document.getElementById('mistake-tag');
 const mistakeNoteInput = document.getElementById('mistake-note');
 const solveDialog = document.getElementById('solve-dialog');
 const solveForm = document.getElementById('solve-form');
+const reviewDialog = document.getElementById('review-dialog');
 const historyDialog = document.getElementById('history-dialog');
 const historyBody = document.getElementById('history-body');
 const historyEmpty = document.getElementById('history-empty');
 const historyTableWrap = document.getElementById('history-table-wrap');
 const historyTitle = document.getElementById('history-title');
 let pendingSolveItem = null;
+let pendingReviewItem = null;
 const message = document.getElementById('message');
 const searchInput = document.getElementById('search');
 const itemsBody = document.getElementById('items-body');
@@ -46,7 +48,7 @@ const learningMessage = document.getElementById('learning-message');
 const learningEntries = document.getElementById('learning-entries');
 const learningEmpty = document.getElementById('learning-empty');
 
-let currentType = '';       // selected tab ('' means All)
+let currentType = 'LEETCODE'; // LeetCode is the default tab
 let latestRequest = 0;      // lets us ignore old search results that arrive late
 
 // Helper to retrieve CSRF token
@@ -167,6 +169,7 @@ async function loadDueItems() {
         items.forEach(item => {
             const listItem = document.createElement('li');
             const details = document.createElement('details');
+            details.open = item.reviewDue;
             const title = document.createElement('summary');
             title.textContent = item.title;
             details.appendChild(title);
@@ -175,7 +178,12 @@ async function loadDueItems() {
             dueDate.textContent = (item.dueDate < todayString() ? 'Overdue since ' : 'Due ') + item.dueDate;
             details.appendChild(dueDate);
             if (item.reviewDue) {
-                addReviewPanel(details, item);
+                const reviewButton = document.createElement('button');
+                reviewButton.type = 'button';
+                reviewButton.className = 'primary';
+                reviewButton.textContent = 'Review';
+                reviewButton.addEventListener('click', () => openReviewDialog(item));
+                details.appendChild(reviewButton);
             } else {
                 const doneButton = document.createElement('button');
                 doneButton.type = 'button';
@@ -255,7 +263,7 @@ function createRow(item) {
         deleteButton.textContent = 'Delete';
         deleteButton.addEventListener('click', () => deleteItem(item));
         actionCell.appendChild(deleteButton);
-        if (item.type === 'LEETCODE') addHistoryButton(actionCell, item);
+        if (item.type === 'LEETCODE' && ['Solved', 'Mastered'].includes(item.status)) addHistoryButton(actionCell, item);
     } else {
         const button = document.createElement('button');
         button.type = 'button';
@@ -270,7 +278,6 @@ function createRow(item) {
         deleteButton.textContent = 'Delete';
         deleteButton.addEventListener('click', () => deleteItem(item));
         actionCell.appendChild(deleteButton);
-        if (item.type === 'LEETCODE') addHistoryButton(actionCell, item);
     }
 
     return row;
@@ -376,6 +383,66 @@ function addReviewPanel(parent, item) {
     });
 }
 
+function openReviewDialog(item) {
+    pendingReviewItem = item;
+    document.getElementById('review-title').textContent = item.title;
+    document.getElementById('review-recall').value = '';
+    document.getElementById('review-recall').disabled = false;
+    document.getElementById('review-reveal').disabled = false;
+    document.getElementById('review-comparison').hidden = true;
+    document.getElementById('review-choice-area').hidden = true;
+    document.getElementById('review-mistake-tag').value = '';
+    document.getElementById('review-mistake-note').value = '';
+    reviewDialog.showModal();
+    document.getElementById('review-recall').focus();
+}
+
+document.getElementById('review-reveal').addEventListener('click', async () => {
+    const memory = document.getElementById('review-recall');
+    if (!validApproach(memory.value)) {
+        showMessage('Write your approach in one line before revealing.', true);
+        memory.focus();
+        return;
+    }
+    try {
+        const context = await sendRequest(API_URL + '/' + pendingReviewItem.id + '/review-context');
+        document.getElementById('review-recalled-text').textContent = memory.value;
+        document.getElementById('review-saved-text').textContent = context.approach || 'No saved approach yet. Your recalled approach will be saved as the baseline.';
+        document.getElementById('review-description-text').textContent = context.description || 'No description saved.';
+        const mistakes = document.getElementById('review-mistakes');
+        mistakes.replaceChildren();
+        context.mistakes.forEach(entry => {
+            const li = document.createElement('li');
+            li.textContent = entry.occurredOn + ' — ' + entry.eventType + ': ' + entry.tag + (entry.note ? ' — ' + entry.note : '');
+            mistakes.appendChild(li);
+        });
+        if (!context.mistakes.length) {
+            const li = document.createElement('li');
+            li.textContent = 'No past mistakes recorded.';
+            mistakes.appendChild(li);
+        }
+        document.getElementById('review-comparison').hidden = false;
+        document.getElementById('review-choice-area').hidden = false;
+        const buttons = document.getElementById('review-choice-buttons');
+        buttons.replaceChildren();
+        ['Easy', 'Hard', 'Forgot'].forEach(choice => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = choice;
+            button.addEventListener('click', () => submitReview(pendingReviewItem, choice, memory.value,
+                document.getElementById('review-mistake-tag').value,
+                document.getElementById('review-mistake-note').value));
+            buttons.appendChild(button);
+        });
+        document.getElementById('review-reveal').disabled = true;
+        memory.disabled = true;
+    } catch (error) {
+        showMessage(error.message, true);
+    }
+});
+
+document.getElementById('close-review').addEventListener('click', () => reviewDialog.close());
+
 function validApproach(text) {
     return text.trim().length > 0 && !/[\r\n]/.test(text.trim());
 }
@@ -449,6 +516,8 @@ async function submitReview(item, choice, recalledApproach, mistakeTag, mistakeN
             body: JSON.stringify({ choice, recalledApproach, mistakeTag: mistakeTag || null, mistakeNote: mistakeNote || null })
         });
         showMessage('Review saved: ' + choice + '.');
+        reviewDialog.close();
+        pendingReviewItem = null;
         await loadItems();
         await loadDueItems();
         await loadDashboard();
@@ -613,8 +682,19 @@ async function loadDashboard() {
             counts.appendChild(chip);
         });
         const heatmap = document.getElementById('activity-heatmap');
+        const monthLabels = document.getElementById('heatmap-months');
         heatmap.replaceChildren();
-        data.activity.forEach(day => {
+        monthLabels.replaceChildren();
+        monthLabels.style.gridTemplateColumns = 'repeat(53, minmax(0, 1fr))';
+        data.activity.forEach((day, index) => {
+            const date = new Date(day.date + 'T00:00:00');
+            if (date.getDate() === 1 || index === 0) {
+                const label = document.createElement('span');
+                label.textContent = new Intl.DateTimeFormat('en', { month: 'short', timeZone: 'UTC' }).format(date);
+                label.style.gridColumnStart = String(Math.floor(index / 7) + 1);
+                label.style.gridRow = '1';
+                monthLabels.appendChild(label);
+            }
             const cell = document.createElement('span');
             const amount = day.completions;
             cell.className = 'heat-cell ' + (amount === 0 ? 'level-0' : amount === 1 ? 'level-1' : amount < 4 ? 'level-2' : 'level-3');

@@ -53,7 +53,11 @@ public class User {
         this.password = password;
     }
 
-    public int getDailyGoal() { return dailyGoal; }
-    public void setDailyGoal(int dailyGoal) { this.dailyGoal = dailyGoal; }
+    public int getDailyGoal() { 
+        return dailyGoal; 
+    }
+    public void setDailyGoal(int dailyGoal) { 
+        this.dailyGoal = dailyGoal;
+     }
 
 }

@@ -27,7 +27,14 @@
                 </div>
                 <p id="dashboard-summary" class="muted" aria-live="polite"></p>
                 <div id="mistake-counts" class="mistake-counts"></div>
-                <h3>Activity over the last year</h3>
+                <div class="heatmap-heading">
+                    <h3>Activity over the last year</h3>
+                    <div class="heatmap-legend" aria-label="Activity: Less to More">
+                        <span>Less</span><i class="heat-cell level-0"></i><i class="heat-cell level-1"></i>
+                        <i class="heat-cell level-2"></i><i class="heat-cell level-3"></i><span>More</span>
+                    </div>
+                </div>
+                <div id="heatmap-months" class="heatmap-months" aria-hidden="true"></div>
                 <div id="activity-heatmap" class="heatmap" aria-label="Activity heatmap"></div>
             </section>
             <div class="side-panels">
@@ -112,8 +119,8 @@
         <!-- Tabs, search box and the list of items -->
         <section class="card">
             <div class="tabs">
-                <button type="button" class="tab active" data-type="">All</button>
-                <button type="button" class="tab" data-type="LEETCODE">LeetCode</button>
+                <button type="button" class="tab" data-type="">All</button>
+                <button type="button" class="tab active" data-type="LEETCODE">LeetCode</button>
                 <button type="button" class="tab" data-type="ASSIGNMENT">Assignments</button>
                 <button type="button" class="tab" data-type="NOTE">Notes</button>
             </div>
@@ -160,6 +167,31 @@
                 <button type="submit" class="primary">Mark as done</button>
             </div>
         </form>
+    </dialog>
+
+    <dialog id="review-dialog" class="review-dialog" aria-labelledby="review-title">
+        <div class="review-dialog-header">
+            <div><p class="muted review-kicker">Due review</p><h2 id="review-title"></h2></div>
+            <button id="close-review" type="button" aria-label="Close review">Close</button>
+        </div>
+        <label for="review-recall">Recall your approach from memory</label>
+        <textarea id="review-recall" rows="3" maxlength="2000" placeholder="Write your approach in one line"></textarea>
+        <div class="review-dialog-actions"><button id="review-reveal" type="button" class="primary">Reveal</button></div>
+        <section id="review-comparison" class="review-comparison review-comparison-dialog" hidden aria-live="polite">
+            <div class="review-columns">
+                <article><h3>Your recalled approach</h3><p id="review-recalled-text" class="review-copy"></p></article>
+                <article><h3>Saved approach</h3><p id="review-saved-text" class="review-copy"></p></article>
+            </div>
+            <article><h3>Problem description</h3><p id="review-description-text" class="review-copy"></p></article>
+            <h3>Past mistakes</h3><ul id="review-mistakes"></ul>
+        </section>
+        <div id="review-choice-area" class="review-choice-area" hidden>
+            <label>Mistake tag (optional)
+                <select id="review-mistake-tag"><option value="">No mistake tag</option><option>Missed edge case</option><option>Wrong pattern</option><option>Time limit</option><option>Off-by-one</option><option>Other</option></select>
+            </label>
+            <label>Mistake note (optional)<input id="review-mistake-note" type="text" maxlength="2000"></label>
+            <div id="review-choice-buttons" class="review-actions"></div>
+        </div>
     </dialog>
 
     <dialog id="history-dialog" class="history-dialog" aria-labelledby="history-title">
